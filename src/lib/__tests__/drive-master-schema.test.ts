@@ -200,7 +200,7 @@ describe("drive-master-schema", () => {
       const targetRepo = new IndianJournalRepository(":memory:");
       try {
         const applySummary = applyMasterJsonToRepository(targetRepo, master);
-        assert.equal(applySummary.accountsApplied, 3);
+        assert.equal(applySummary.accountsApplied, 4);
         assert.equal(applySummary.opportunitiesApplied, 2);
         assert.equal(applySummary.openTradesApplied, 3);
         assert.equal(applySummary.closedTradesApplied, 1);

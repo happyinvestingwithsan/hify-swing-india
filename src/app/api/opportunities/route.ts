@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { IndianJournalRepository } from "@/lib/sqlite-repository";
 import {
+  ACCOUNT_IDS,
   AbcdStage,
   AccountId,
   GttStatus,
@@ -13,11 +14,7 @@ import {
 
 export const runtime = "nodejs";
 
-const VALID_ACCOUNT_IDS = new Set<AccountId>([
-  "KITE_SELF",
-  "KITE_FATHER",
-  "DHAN_FATHER",
-]);
+const VALID_ACCOUNT_IDS = new Set<AccountId>(ACCOUNT_IDS);
 const VALID_UNIVERSES = new Set<ListUniverse>(["F40", "E40", "S200", "OTHER"]);
 const VALID_TIERS = new Set<MarketCapTier>(["LARGE", "MID", "SMALL", "MICRO"]);
 const VALID_STAGES = new Set<AbcdStage>(["A", "B", "C", "D", "NONE"]);
@@ -191,6 +188,8 @@ export async function POST(request: NextRequest) {
 
   const limitPrice = body.limitPrice === undefined ? null : body.limitPrice;
   const targetPrice = body.targetPrice === undefined ? null : body.targetPrice;
+  const targetAllocPct =
+    body.targetAllocPct === undefined ? null : body.targetAllocPct;
   const cmp = body.cmp === undefined ? null : body.cmp;
   const todayPct = body.todayPct === undefined ? null : body.todayPct;
   const athPrice = body.athPrice === undefined ? null : body.athPrice;
@@ -198,6 +197,7 @@ export async function POST(request: NextRequest) {
   if (
     !isPositiveFiniteOrNull(limitPrice) ||
     !isPositiveFiniteOrNull(targetPrice) ||
+    !isPositiveFiniteOrNull(targetAllocPct) ||
     !isPositiveFiniteOrNull(cmp) ||
     !isPositiveFiniteOrNull(athPrice)
   ) {
@@ -260,6 +260,7 @@ export async function POST(request: NextRequest) {
     strategy: typeof body.strategy === "string" ? body.strategy.trim() : "",
     limitPrice,
     targetPrice,
+    targetAllocPct,
     cmp,
     todayPct,
     athPrice,
@@ -475,6 +476,11 @@ export async function PATCH(request: NextRequest) {
         body.targetPrice !== undefined
           ? (body.targetPrice as number | null)
           : existing.targetPrice,
+      targetAllocPct:
+        body.targetAllocPct !== undefined &&
+        isPositiveFiniteOrNull(body.targetAllocPct)
+          ? (body.targetAllocPct as number | null)
+          : (existing.targetAllocPct ?? null),
       cmp:
         body.cmp !== undefined ? (body.cmp as number | null) : existing.cmp,
       todayPct:

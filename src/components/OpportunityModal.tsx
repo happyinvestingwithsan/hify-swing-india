@@ -14,8 +14,9 @@ import {
 } from "lucide-react";
 import { scoreOpportunity, type FittedOpportunity } from "@/lib/action-engine";
 import { resolveCapitalBaseInr } from "@/lib/journal-engine";
-import type {
-  AbcdStage,
+import {
+  ACCOUNT_LABELS,
+  type AbcdStage,
   Account,
   AccountId,
   AdminConfig,
@@ -40,12 +41,6 @@ interface OpportunityModalProps {
   onClose: () => void;
   onRefresh: () => void | Promise<void>;
 }
-
-const ACCOUNT_LABELS: Record<AccountId, string> = {
-  KITE_SELF: "Self Kite",
-  KITE_FATHER: "Father Kite",
-  DHAN_FATHER: "Father Dhan",
-};
 
 const LIST_UNIVERSES: ListUniverse[] = ["F40", "E40", "S200", "OTHER"];
 const MARKET_CAP_TIERS: MarketCapTier[] = ["LARGE", "MID", "SMALL", "MICRO"];
@@ -110,6 +105,7 @@ export function OpportunityModal({
   const [limitPriceStr, setLimitPriceStr] = useState("");
   const [cmpStr, setCmpStr] = useState("");
   const [targetPriceStr, setTargetPriceStr] = useState("");
+  const [targetAllocPctStr, setTargetAllocPctStr] = useState("");
   const [athPriceStr, setAthPriceStr] = useState("");
   const [conviction, setConviction] = useState<number>(7);
   const [source, setSource] = useState<SignalSource>("MANUAL");
@@ -177,6 +173,12 @@ export function OpportunityModal({
       setTargetPriceStr(
         opportunity.targetPrice !== null ? String(opportunity.targetPrice) : ""
       );
+      setTargetAllocPctStr(
+        opportunity.targetAllocPct !== null &&
+          opportunity.targetAllocPct !== undefined
+          ? String(opportunity.targetAllocPct)
+          : ""
+      );
       setAthPriceStr(
         opportunity.athPrice !== null ? String(opportunity.athPrice) : ""
       );
@@ -203,6 +205,7 @@ export function OpportunityModal({
       setLimitPriceStr("");
       setCmpStr("");
       setTargetPriceStr("");
+      setTargetAllocPctStr("");
       setAthPriceStr("");
       setConviction(7);
       setSource("MANUAL");
@@ -260,6 +263,7 @@ export function OpportunityModal({
       strategy: strategy.trim() || "General",
       limitPrice: parseOptionalPositive(limitPriceStr),
       targetPrice: parseOptionalPositive(targetPriceStr),
+      targetAllocPct: parseOptionalPositive(targetAllocPctStr),
       cmp: parseOptionalPositive(cmpStr),
       todayPct: opportunity?.todayPct ?? null,
       athPrice: parseOptionalPositive(athPriceStr),
@@ -308,6 +312,7 @@ export function OpportunityModal({
     strategy,
     limitPriceStr,
     targetPriceStr,
+    targetAllocPctStr,
     cmpStr,
     athPriceStr,
     conviction,
@@ -331,6 +336,7 @@ export function OpportunityModal({
     const limitPrice = parseOptionalPositive(limitPriceStr);
     const cmp = parseOptionalPositive(cmpStr);
     const targetPrice = parseOptionalPositive(targetPriceStr);
+    const targetAllocPct = parseOptionalPositive(targetAllocPctStr);
     const athPrice = parseOptionalPositive(athPriceStr);
 
     if (limitPriceStr.trim() !== "" && limitPrice === null) {
@@ -365,6 +371,7 @@ export function OpportunityModal({
         limitPrice,
         cmp,
         targetPrice,
+        targetAllocPct,
         athPrice,
         userConviction: conviction,
         source,
@@ -817,6 +824,20 @@ export function OpportunityModal({
                     value={cmpStr}
                     onChange={(e) => setCmpStr(e.target.value)}
                     placeholder="0.00"
+                    className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1.5 font-mono text-xs tabular-nums text-[var(--text-main)] outline-none focus:border-[var(--primary)]"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                  Target Alloc (%) → Qty: {livePreview.scored.plannedQty}
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="25"
+                    value={targetAllocPctStr}
+                    onChange={(e) => setTargetAllocPctStr(e.target.value)}
+                    placeholder="Auto (Max Cap)"
                     className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1.5 font-mono text-xs tabular-nums text-[var(--text-main)] outline-none focus:border-[var(--primary)]"
                   />
                 </label>

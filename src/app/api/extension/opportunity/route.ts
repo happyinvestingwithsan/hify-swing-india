@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalizeBrokerSymbol } from "@/lib/broker-bridge";
 import { IndianJournalRepository } from "@/lib/sqlite-repository";
 import {
+  ACCOUNT_IDS,
   AbcdStage,
   AccountId,
   JournalNote,
@@ -13,11 +14,7 @@ import {
 
 export const runtime = "nodejs";
 
-const VALID_ACCOUNT_IDS = new Set<AccountId>([
-  "KITE_SELF",
-  "KITE_FATHER",
-  "DHAN_FATHER",
-]);
+const VALID_ACCOUNT_IDS = new Set<AccountId>(ACCOUNT_IDS);
 const VALID_UNIVERSES = new Set<ListUniverse>(["F40", "E40", "S200", "OTHER"]);
 const VALID_TIERS = new Set<MarketCapTier>(["LARGE", "MID", "SMALL", "MICRO"]);
 const VALID_STAGES = new Set<AbcdStage>(["A", "B", "C", "D", "NONE"]);

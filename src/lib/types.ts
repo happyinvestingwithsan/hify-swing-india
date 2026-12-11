@@ -1,6 +1,24 @@
-export type BrokerType = "KITE" | "DHAN";
+export type BrokerType = "KITE" | "DHAN" | "GROWW" | "ANGEL";
 
-export type AccountId = "KITE_SELF" | "KITE_FATHER" | "DHAN_FATHER";
+export const ACCOUNT_IDS = [
+  "KITE_SELF",
+  "KITE_FATHER",
+  "KITE_MOTHER",
+  "DHAN_FATHER",
+] as const;
+
+export type AccountId = (typeof ACCOUNT_IDS)[number];
+
+export function isValidAccountId(value: unknown): value is AccountId {
+  return typeof value === "string" && (ACCOUNT_IDS as readonly string[]).includes(value);
+}
+
+export const ACCOUNT_LABELS: Record<AccountId, string> = {
+  KITE_SELF: "Kite - Self",
+  KITE_FATHER: "Kite - Father",
+  KITE_MOTHER: "Kite - Mother",
+  DHAN_FATHER: "Dhan - Father (Archived)",
+};
 
 export interface Account {
   id: AccountId;
@@ -9,6 +27,7 @@ export interface Account {
   capitalBaseInr: number;
   availableCashInr: number;
   isActive: boolean;
+  isArchived?: boolean;
 }
 
 export type MarketCapTier = "LARGE" | "MID" | "SMALL" | "MICRO";
@@ -87,6 +106,7 @@ export interface Opportunity {
   strategy: string;
   limitPrice: number | null;
   targetPrice: number | null;
+  targetAllocPct?: number | null;
   cmp: number | null;
   todayPct: number | null;
   athPrice: number | null;
@@ -116,6 +136,7 @@ export interface OpenTrade {
   qty: number;
   remainingQty: number;
   targetPrice: number | null;
+  targetAllocPct?: number | null;
   cmp: number | null;
   todayPct: number | null;
   athPrice: number | null;
@@ -124,6 +145,8 @@ export interface OpenTrade {
   actionFilter: ActionFilterStatus;
   lastReviewDate: string | null;
   source: SignalSource;
+  isTransfer?: boolean;
+  isDiscrepant?: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -149,9 +172,36 @@ export interface ClosedTrade {
   annualizedPct: number;
   fyMonth: string;
   cmpAtView: number | null;
+  isTransfer?: boolean;
+  isDiscrepant?: boolean;
   createdAt: string;
   deletedAt: string | null;
 }
+
+export type ExecutionSide = "BUY" | "SELL";
+
+export interface BrokerExecution {
+  id: number;
+  accountId: AccountId;
+  broker: BrokerType;
+  tradeId: string;
+  orderId: string | null;
+  ticker: string;
+  rawSymbol: string;
+  side: ExecutionSide;
+  qty: number;
+  price: number;
+  tradeDate: string;
+  exchange: string;
+  isTransfer: boolean;
+  isDiscrepant: boolean;
+  linkedTradeUuid: string | null;
+  createdAt: string;
+}
+
+export type CreateBrokerExecutionInput = Omit<BrokerExecution, "id" | "createdAt"> & {
+  createdAt?: string;
+};
 
 export interface JournalNote {
   id: number;

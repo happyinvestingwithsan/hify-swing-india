@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, Layers, List } from "lucide-react";
 import type { DailyActionItem, DailyActionKind } from "@/lib/action-engine";
-import type { AccountId, AdminConfig } from "@/lib/types";
+import { ACCOUNT_LABELS, type AccountId, type AdminConfig } from "@/lib/types";
 
 interface ActionForDayPanelProps {
   actions: DailyActionItem[];
@@ -39,12 +39,6 @@ const KIND_META: Record<
     badgeClass: "bg-[var(--warning)]/15 text-[var(--warning)]",
     order: 4,
   },
-};
-
-const ACCOUNT_LABELS: Record<AccountId, string> = {
-  KITE_SELF: "Self Kite",
-  KITE_FATHER: "Father Kite",
-  DHAN_FATHER: "Father Dhan",
 };
 
 const CATEGORY_TABS: Array<{ key: CategoryFilter; label: string }> = [

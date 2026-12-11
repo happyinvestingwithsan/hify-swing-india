@@ -2,10 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildBoundedSheetBatchUpdate,
+  buildHeaderMappedSheetRows,
   DRIVE_FOLDER_NAME,
   DRIVE_MASTER_FILENAME,
   DriveSyncClient,
   GOOGLE_OAUTH_SCOPES,
+  parseHeaderMappedSheetEdits,
   reconcileMasterJsonLww,
   SYNC_DEBOUNCE_MS,
 } from "../drive-sync";
@@ -442,5 +444,34 @@ describe("drive-sync", () => {
     assert.equal(analytics.equityCurve.length, 3);
     assert.equal(analytics.equityCurve[2].cumulativePnlInr, 20_000);
     assert.ok(analytics.annualizedReturnPct > 0);
+  });
+
+  it("buildHeaderMappedSheetRows and parseHeaderMappedSheetEdits adapt to reordered/renamed template columns", () => {
+    const templateHeaders = [
+      "Stock",
+      "Target Alloc %",
+      "My Custom Formula",
+      "Planned Qty",
+      "Target Price",
+    ];
+    const records = [
+      {
+        ticker: "RELIANCE",
+        target_alloc_pct: 2.5,
+        planned_qty: 20,
+        target_price: 1500,
+      },
+    ];
+
+    const mapped = buildHeaderMappedSheetRows(templateHeaders, records);
+    assert.deepEqual(mapped.rows, [["RELIANCE", 2.5, null, 20, 1500]]);
+
+    const parsed = parseHeaderMappedSheetEdits(templateHeaders, [
+      ["RELIANCE", 3.0, "=B2*100", 24, 1550],
+    ]);
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].ticker, "RELIANCE");
+    assert.equal(parsed[0].target_alloc_pct, 3.0);
+    assert.equal(parsed[0].target_price, 1550);
   });
 });

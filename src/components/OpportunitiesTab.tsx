@@ -22,11 +22,12 @@ import {
   toggleSort,
 } from "@/components/SortableTh";
 import type { FittedOpportunity } from "@/lib/action-engine";
-import type {
-  Account,
-  AccountId,
-  AdminConfig,
-  OpenTrade,
+import {
+  ACCOUNT_LABELS as ACCOUNT_SHORT,
+  type Account,
+  type AccountId,
+  type AdminConfig,
+  type OpenTrade,
 } from "@/lib/types";
 
 interface OpportunitiesTabProps {
@@ -56,12 +57,6 @@ type OppSortKey =
 const DEFAULT_SORT: SortState<OppSortKey> = {
   key: "default",
   dir: "desc",
-};
-
-const ACCOUNT_SHORT: Record<AccountId, string> = {
-  KITE_SELF: "Self Kite",
-  KITE_FATHER: "Father Kite",
-  DHAN_FATHER: "Father Dhan",
 };
 
 function fmtInr(value: number, decimals = 2): string {

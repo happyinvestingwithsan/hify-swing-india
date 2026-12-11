@@ -28,6 +28,7 @@ export interface ScoredOpportunity extends Opportunity {
   cScr: number;
   plannedQty: number;
   requiredCapitalInr: number;
+  actualAllocPct: number;
   capCheck: CapHeadroomResult;
   existingExposureInr: number;
   isExistingTicker: boolean;
@@ -192,11 +193,21 @@ export function scoreOpportunity(
       ? opp.limitPrice
       : 0;
 
+  const desiredCapitalInr = isPositiveFinite(opp.targetAllocPct)
+    ? (opp.targetAllocPct / 100) * capitalBaseInr
+    : remainingHeadroomInr;
+  const sizingBudgetInr = config.riskManagementEnabled
+    ? Math.min(desiredCapitalInr, remainingHeadroomInr)
+    : desiredCapitalInr;
+
   const planned = calculatePlannedQty(
-    remainingHeadroomInr,
+    sizingBudgetInr,
     opp.limitPrice,
     ltpForSizing
   );
+
+  const actualAllocPct =
+    capitalBaseInr > 0 ? (planned.deployedCapitalInr / capitalBaseInr) * 100 : 0;
 
   const capCheck = checkCapHeadroom(
     existingExposureInr,
@@ -216,6 +227,7 @@ export function scoreOpportunity(
     cScr,
     plannedQty: planned.qty,
     requiredCapitalInr: planned.deployedCapitalInr,
+    actualAllocPct,
     capCheck,
     existingExposureInr,
     isExistingTicker,

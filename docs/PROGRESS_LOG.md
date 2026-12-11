@@ -5,6 +5,43 @@
 
 ---
 
+## 2026-12-11 12:17 IST — Phase 5 (`U21`–`U25`) + Cutoff Date (`REQ-001` Round 3) Ready for Live Reconciliation (`U26`)
+
+- **GitHub Baseline:** `happyinvestingwithsan/hify-swing-india` (`main`, `d5a80ff`). Note: Phase 5 local changes are ready and uncommitted until user finishes manual QA (`U26`).
+- **Completed Since Baseline:**
+  - `REQ-001` (`requirements/REQ-001_Kite_Sync_GSheet_TV_Journal.md`) crystallized across Rounds 1–3, including Two-Layer Ledger + `2025-03-01` Journal Cutoff Date + `SUPPORT_RESISTANCE` legacy fallback strategy.
+  - `U21` — Accounts (`KITE_MOTHER` added, `DHAN_FATHER` archived), `broker_executions` immutable ledger, `is_transfer`/`is_discrepant` flags, and `src/lib/fifo-tax-engine.ts` (`computeFifoFromExecutions`, `compareHifyVsFifo`, `exportCaTaxCsv`).
+  - `U22` — Interactive Kite/Multi-Broker Reconciler (`src/lib/kite-reconciler.ts`, `src/app/api/reconcile/route.ts`, `src/components/ReconcileQueuePanel.tsx`): same-day averaging, Split-Lot, Non-FIFO Sell Lot Picker, Corporate Action Guard, `journalCutoffDate` (`INGEST_PRE_CUTOFF` for FIFO/Tax vs Review Queue for post-cutoff), Review & Approve Queue, and CA Tax CSV export.
+  - `U23` — Opportunities `% Allocation → Qty` (`targetAllocPct` using `MIN(LTP, Limit)` in `src/lib/action-engine.ts`, `src/app/api/opportunities/route.ts`, `src/components/OpportunityModal.tsx`) + Weekly Review Queue (`> 7 days`).
+  - `U24` — Template-Adaptive Google Sheet Export/Import (`buildHeaderMappedSheetRows`, `parseHeaderMappedSheetEdits` in `src/lib/drive-sync.ts`).
+  - `U25` & `U27` Prompt — TV Extension APIs (`GET /api/extension/ticker`, `POST /api/extension/note`, `POST /api/extension/gtt`) + `docs/TV_EXTENSION_NEXUS_PROMPT.md` corrected to target **`D:\AI Projects\Trading Log\tradingview\extension\content.js`** (`#hify-drawer-page-3` L7427–7452, `#hify-drawer-page-4` L7454+ & L10821+).
+- **QA Verification:**
+  - `npm test`: exit `0` (`25/25` passed across `8` suites)
+  - `npx tsc --noEmit`: exit `0`
+- **Next Queue (`U26`):**
+  - Start `npm run dev` (`127.0.0.1:3020`), test Phase 5 features in UI, and run `Kite - Father` 5–6 yr Tradebook + Holdings CSV reconciliation with `journalCutoffDate = 2025-03-01` until `0` delta; then commit & push Phase 5 to GitHub.
+
+---
+
+## 2026-12-11 11:25 IST — Phase 5 (`U21`–`U25`, `U27` Prompt) Completed (`REQ-001`)
+
+- **GitHub Baseline:** Initialized `happyinvestingwithsan/hify-swing-india` (`main`, `d5a80ff`), excluded `*.xlsx`, `*.csv`, `logs/`, `*.db`, `data/`, `.env*` in `.gitignore`.
+- **Units Completed:**
+  - `U21` — Accounts (`KITE_MOTHER` added, `DHAN_FATHER` archived), `broker_executions` immutable ledger, `is_transfer`/`is_discrepant` flags, and `src/lib/fifo-tax-engine.ts` (`computeFifoFromExecutions`, `compareHifyVsFifo`, `exportCaTaxCsv`).
+  - `U22` — Interactive Kite/Multi-Broker Reconciler (`src/lib/kite-reconciler.ts`, `src/app/api/reconcile/route.ts`, `src/components/ReconcileQueuePanel.tsx`): same-day weighted averaging, Split-Lot support, Non-FIFO Sell Lot Picker, Corporate Action Guard, Review & Approve Queue, and CA Tax FIFO CSV export.
+  - `U23` — Opportunities `% Allocation → Qty` sizing (`targetAllocPct` using `MIN(LTP, Limit)` in `src/lib/action-engine.ts`, `src/app/api/opportunities/route.ts`, `src/components/OpportunityModal.tsx`) + Weekly Review Queue (`> 7 days` since last note).
+  - `U24` — Template-Adaptive Google Sheet Export/Import (`buildHeaderMappedSheetRows`, `parseHeaderMappedSheetEdits` in `src/lib/drive-sync.ts`).
+  - `U25` — TradingView Extension APIs (`GET /api/extension/ticker` with `worthAdding` & `weeklyReview`, `POST /api/extension/note`, `POST /api/extension/gtt`).
+  - `U27` — Generated `docs/TV_EXTENSION_NEXUS_PROMPT.md` targeting `hify-nexus` `content.js` (`#hify-drawer-page-3` L7064–7090 & `#hify-drawer-page-4` L7092+).
+- **QA Verification:**
+  - `npm test`: exit `0` (`24/24` passed across `8` suites)
+  - `npx tsc --noEmit`: exit `0`
+  - `npm run build`: exit `0` (Next.js `15.5.29`, `22/22` static pages + all API routes built)
+- **Next Queue (`U26`):**
+  - Upload your Kite Holdings + Tradebook CSVs (`Kite - Father`, `Kite - Mother`, `Kite - Self`) in **Admin / Config → Kite / Broker Reconciliation & Review Queue** to resolve all conflicts to `0` delta, and run `docs/TV_EXTENSION_NEXUS_PROMPT.md` in `hify-nexus`.
+
+---
+
 ## 2026-12-02 16:40 IST — `ISS-002` Fixed (`READY_FOR_RETEST`)
 
 - **Issue:** `ISS-002` (`Stage 3`, `P1-High`) — Refresh CMP banner omitted failed ticker names (`LTIM`) and `src/lib/nse-quotes.ts` computed `todayChangePct` from `range=max` `chartPreviousClose` (IPO price).

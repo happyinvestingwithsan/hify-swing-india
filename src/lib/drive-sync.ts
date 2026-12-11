@@ -508,3 +508,116 @@ export class DriveSyncClient {
     }
   }
 }
+
+/**
+ * Canonical field aliases for Row-1 header-based Google Sheet template adaptation.
+ * Allows users to rename, reorder, or add custom formula/note columns without breaking export/sync.
+ */
+export const DEFAULT_SHEET_HEADER_ALIASES: Record<string, string> = {
+  trade_uuid: "trade_uuid",
+  uuid: "trade_uuid",
+  account: "account_id",
+  account_id: "account_id",
+  ticker: "ticker",
+  symbol: "ticker",
+  stock: "ticker",
+  strategy: "strategy",
+  list: "list_universe",
+  list_universe: "list_universe",
+  abcd: "abcd_stage",
+  abcd_stage: "abcd_stage",
+  stage: "abcd_stage",
+  buy_date: "buy_date",
+  date: "buy_date",
+  buy_price: "buy_price",
+  entry_price: "buy_price",
+  limit_price: "limit_price",
+  qty: "qty",
+  quantity: "qty",
+  planned_qty: "planned_qty",
+  remaining_qty: "remaining_qty",
+  target: "target_price",
+  target_price: "target_price",
+  target_alloc: "target_alloc_pct",
+  target_alloc_pct: "target_alloc_pct",
+  alloc: "target_alloc_pct",
+  cmp: "cmp",
+  ltp: "cmp",
+  ath: "ath_price",
+  ath_price: "ath_price",
+  sell_date: "sell_date",
+  sell_price: "sell_price",
+  realized_pnl: "realized_pnl_inr",
+  realized_pnl_inr: "realized_pnl_inr",
+  notes: "notes",
+  remarks: "notes",
+  analysis_notes: "notes",
+  status: "status",
+  updated_at: "updated_at",
+};
+
+function normalizeSheetHeader(header: string): string {
+  return header
+    .trim()
+    .toLowerCase()
+    .replace(/%/g, "pct")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+/**
+ * Maps canonical journal records onto an arbitrary Row-1 Google Sheet template header order.
+ * Unrecognized columns (e.g., user formulas or custom columns) are left as `null` / untouched.
+ */
+export function buildHeaderMappedSheetRows(
+  templateHeaders: string[],
+  records: Array<Record<string, SheetCellValue>>,
+  customAliases?: Record<string, string>,
+): {
+  mappedHeaders: Array<string | null>;
+  rows: SheetCellValue[][];
+} {
+  const aliases = { ...DEFAULT_SHEET_HEADER_ALIASES, ...(customAliases ?? {}) };
+  const mappedHeaders = templateHeaders.map((h) => {
+    const norm = normalizeSheetHeader(h);
+    return aliases[norm] ?? (norm || null);
+  });
+
+  const rows = records.map((record) =>
+    mappedHeaders.map((canonicalKey) => {
+      if (!canonicalKey) return null;
+      return Object.prototype.hasOwnProperty.call(record, canonicalKey)
+        ? (record[canonicalKey] ?? null)
+        : null;
+    }),
+  );
+
+  return { mappedHeaders, rows };
+}
+
+/**
+ * Reads back edited Google Sheet rows using Row-1 header names for 2-way sync.
+ */
+export function parseHeaderMappedSheetEdits(
+  templateHeaders: string[],
+  rows: SheetCellValue[][],
+  customAliases?: Record<string, string>,
+): Array<Record<string, SheetCellValue>> {
+  const aliases = { ...DEFAULT_SHEET_HEADER_ALIASES, ...(customAliases ?? {}) };
+  const mappedHeaders = templateHeaders.map((h) => {
+    const norm = normalizeSheetHeader(h);
+    return aliases[norm] ?? (norm || null);
+  });
+
+  return rows
+    .filter((row) => row.some((cell) => cell !== null && String(cell).trim() !== ""))
+    .map((row) => {
+      const obj: Record<string, SheetCellValue> = {};
+      mappedHeaders.forEach((key, idx) => {
+        if (key && idx < row.length) {
+          obj[key] = row[idx] ?? null;
+        }
+      });
+      return obj;
+    });
+}

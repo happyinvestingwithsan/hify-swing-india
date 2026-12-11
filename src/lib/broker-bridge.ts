@@ -420,6 +420,31 @@ function parseHoldingsRecords(
   return results;
 }
 
+export function parseBrokerCsv(
+  csvText: string,
+  broker: BrokerType,
+  kind: "TRADEBOOK",
+): BrokerTradebookRow[];
+export function parseBrokerCsv(
+  csvText: string,
+  broker: BrokerType,
+  kind: "HOLDINGS",
+): BrokerHoldingsRow[];
+export function parseBrokerCsv(
+  csvText: string,
+  broker: BrokerType,
+  kind: "TRADEBOOK" | "HOLDINGS",
+): BrokerTradebookRow[] | BrokerHoldingsRow[];
+export function parseBrokerCsv(
+  csvText: string,
+  broker: BrokerType,
+  kind: "TRADEBOOK" | "HOLDINGS",
+): BrokerTradebookRow[] | BrokerHoldingsRow[] {
+  return kind === "TRADEBOOK"
+    ? parseTradebookRecords(csvText, broker)
+    : parseHoldingsRecords(csvText, broker);
+}
+
 export function parseKiteCsv(
   csvText: string,
   kind: "TRADEBOOK",

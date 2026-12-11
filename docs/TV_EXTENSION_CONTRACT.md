@@ -1,8 +1,8 @@
 # TradingView Extension API Contract (Drawer Page 3)
 
-This document defines the read-only integration contract between **HIFY Indian Stocks** (`127.0.0.1:3020`) and the **TradingView Extension Drawer Page 3** (`hify-nexus/dev1/tools/tradingview/extension/content.js`).
+This document defines the read-only integration contract between **HIFY Indian Stocks** (`127.0.0.1:3020`) and the **TradingView Extension Drawer Page 3** (`D:\AI Projects\Trading Log\tradingview\extension\content.js`, `#hify-drawer-page-3` L7427–7452).
 
-> **Boundary Note:** All routes documented here live inside `Indian Stocks/src/app/api/extension/`. Do **not** modify `hify-nexus` from this repository.
+> **Boundary Note:** All routes documented here live inside `Indian Stocks/src/app/api/extension/`. Do **not** modify `D:\AI Projects\Trading Log\tradingview` from this repository.
 
 ---
 

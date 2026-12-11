@@ -6,12 +6,15 @@ import {
   Account,
   AccountId,
   AdminConfig,
+  BrokerExecution,
   BrokerExecutionMode,
   BrokerType,
   CapitalAllocationMode,
   ClosedTrade,
   ClosedTradeStatus,
+  CreateBrokerExecutionInput,
   CreateJournalNoteInput,
+  ExecutionSide,
   DEFAULT_MARKET_CAP_LIMITS,
   DEFAULT_MARKET_CAP_RANK_CUTOFFS,
   GttOrder,
@@ -78,6 +81,7 @@ function mapAccountRow(row: SqlRow): Account {
     capitalBaseInr: asNumber(row.capital_base_inr),
     availableCashInr: asNumber(row.available_cash_inr),
     isActive: asBoolean(row.is_active, true),
+    isArchived: asBoolean(row.is_archived, false),
   };
 }
 
@@ -126,6 +130,7 @@ function mapOpportunityRow(row: SqlRow): Opportunity {
     strategy: asString(row.strategy),
     limitPrice: asNullableNumber(row.limit_price),
     targetPrice: asNullableNumber(row.target_price),
+    targetAllocPct: asNullableNumber(row.target_alloc_pct),
     cmp: asNullableNumber(row.cmp),
     todayPct: asNullableNumber(row.today_pct),
     athPrice: asNullableNumber(row.ath_price),
@@ -165,6 +170,8 @@ function mapOpenTradeRow(row: SqlRow): OpenTrade {
     actionFilter: asString(row.action_filter, "Hold"),
     lastReviewDate: asNullableString(row.last_review_date),
     source: asString(row.source, "MANUAL") as SignalSource,
+    isTransfer: asBoolean(row.is_transfer, false),
+    isDiscrepant: asBoolean(row.is_discrepant, false),
     createdAt: asString(row.created_at),
     updatedAt: asString(row.updated_at),
     deletedAt: asNullableString(row.deleted_at),
@@ -190,8 +197,31 @@ function mapClosedTradeRow(row: SqlRow): ClosedTrade {
     annualizedPct: asNumber(row.annualized_pct),
     fyMonth: asString(row.fy_month),
     cmpAtView: asNullableNumber(row.cmp_at_view),
+    isTransfer: asBoolean(row.is_transfer, false),
+    isDiscrepant: asBoolean(row.is_discrepant, false),
     createdAt: asString(row.created_at),
     deletedAt: asNullableString(row.deleted_at),
+  };
+}
+
+function mapBrokerExecutionRow(row: SqlRow): BrokerExecution {
+  return {
+    id: asNumber(row.id),
+    accountId: asString(row.account_id) as AccountId,
+    broker: asString(row.broker) as BrokerType,
+    tradeId: asString(row.trade_id),
+    orderId: asNullableString(row.order_id),
+    ticker: asString(row.ticker),
+    rawSymbol: asString(row.raw_symbol),
+    side: asString(row.side, "BUY") as ExecutionSide,
+    qty: asNumber(row.qty),
+    price: asNumber(row.price),
+    tradeDate: asString(row.trade_date),
+    exchange: asString(row.exchange, "NSE"),
+    isTransfer: asBoolean(row.is_transfer, false),
+    isDiscrepant: asBoolean(row.is_discrepant, false),
+    linkedTradeUuid: asNullableString(row.linked_trade_uuid),
+    createdAt: asString(row.created_at),
   };
 }
 
@@ -243,6 +273,14 @@ export class IndianJournalRepository {
     this.db.close();
   }
 
+  private ensureColumn(tableName: string, columnName: string, definition: string): void {
+    const cols = this.db.prepare(`PRAGMA table_info(${tableName})`).all() as SqlRow[];
+    const exists = cols.some((col) => asString(col.name) === columnName);
+    if (!exists) {
+      this.db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`);
+    }
+  }
+
   private initSchema(): void {
     const defaultLimitsJson = JSON.stringify(DEFAULT_MARKET_CAP_LIMITS);
     const defaultCutoffsJson = JSON.stringify(DEFAULT_MARKET_CAP_RANK_CUTOFFS);
@@ -255,10 +293,11 @@ export class IndianJournalRepository {
       CREATE TABLE IF NOT EXISTS accounts (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        broker TEXT NOT NULL CHECK (broker IN ('KITE', 'DHAN')),
+        broker TEXT NOT NULL,
         capital_base_inr REAL NOT NULL DEFAULT 0,
         available_cash_inr REAL NOT NULL DEFAULT 0,
-        is_active INTEGER NOT NULL DEFAULT 1
+        is_active INTEGER NOT NULL DEFAULT 1,
+        is_archived INTEGER NOT NULL DEFAULT 0
       );
 
       INSERT OR IGNORE INTO accounts (id, name, broker, capital_base_inr, available_cash_inr, is_active)
@@ -424,6 +463,46 @@ export class IndianJournalRepository {
 
       CREATE INDEX IF NOT EXISTS idx_gtt_orders_account ON gtt_orders(account_id);
       CREATE INDEX IF NOT EXISTS idx_gtt_orders_ticker ON gtt_orders(ticker);
+
+      CREATE TABLE IF NOT EXISTS broker_executions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id TEXT NOT NULL REFERENCES accounts(id),
+        broker TEXT NOT NULL,
+        trade_id TEXT NOT NULL,
+        order_id TEXT,
+        ticker TEXT NOT NULL,
+        raw_symbol TEXT NOT NULL,
+        side TEXT NOT NULL CHECK (side IN ('BUY', 'SELL')),
+        qty REAL NOT NULL,
+        price REAL NOT NULL,
+        trade_date TEXT NOT NULL,
+        exchange TEXT NOT NULL DEFAULT 'NSE',
+        is_transfer INTEGER NOT NULL DEFAULT 0,
+        is_discrepant INTEGER NOT NULL DEFAULT 0,
+        linked_trade_uuid TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_broker_exec_dedup
+        ON broker_executions(account_id, broker, trade_id, side, ticker, trade_date);
+      CREATE INDEX IF NOT EXISTS idx_broker_exec_ticker
+        ON broker_executions(account_id, ticker, trade_date);
+    `);
+
+    // Safe forward-compatible column migrations for existing DBs
+    this.ensureColumn("accounts", "is_archived", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("opportunities", "target_alloc_pct", "REAL");
+    this.ensureColumn("open_trades", "is_transfer", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("open_trades", "is_discrepant", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("closed_trades", "is_transfer", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("closed_trades", "is_discrepant", "INTEGER NOT NULL DEFAULT 0");
+
+    // Ensure KITE_MOTHER exists and DHAN_FATHER defaults to archived/historical
+    this.db.exec(`
+      INSERT OR IGNORE INTO accounts (id, name, broker, capital_base_inr, available_cash_inr, is_active, is_archived)
+      VALUES
+        ('KITE_MOTHER', 'Mother Kite', 'KITE', 0, 0, 1, 0);
+      UPDATE accounts SET is_active = 0, is_archived = 1 WHERE id = 'DHAN_FATHER' AND is_archived = 0;
     `);
   }
 
@@ -441,14 +520,15 @@ export class IndianJournalRepository {
     this.db
       .prepare(
         `
-        INSERT INTO accounts (id, name, broker, capital_base_inr, available_cash_inr, is_active)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO accounts (id, name, broker, capital_base_inr, available_cash_inr, is_active, is_archived)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           name = excluded.name,
           broker = excluded.broker,
           capital_base_inr = excluded.capital_base_inr,
           available_cash_inr = excluded.available_cash_inr,
-          is_active = excluded.is_active
+          is_active = excluded.is_active,
+          is_archived = excluded.is_archived
         `,
       )
       .run(
@@ -458,6 +538,7 @@ export class IndianJournalRepository {
         account.capitalBaseInr,
         account.availableCashInr,
         account.isActive ? 1 : 0,
+        account.isArchived ? 1 : 0,
       );
 
     const row = this.db
@@ -566,11 +647,11 @@ export class IndianJournalRepository {
         INSERT INTO opportunities (
           trade_uuid, account_id, ticker, company_name, list_universe,
           market_cap_tier, market_cap_rank, abcd_stage, strategy,
-          limit_price, target_price, cmp, today_pct, ath_price, ath_date,
+          limit_price, target_price, target_alloc_pct, cmp, today_pct, ath_price, ath_date,
           user_conviction, action_filter, last_review_date, source,
           gtt_status, analysis_notes, created_at, updated_at, deleted_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(trade_uuid) DO UPDATE SET
           account_id = excluded.account_id,
           ticker = excluded.ticker,
@@ -582,6 +663,7 @@ export class IndianJournalRepository {
           strategy = excluded.strategy,
           limit_price = excluded.limit_price,
           target_price = excluded.target_price,
+          target_alloc_pct = excluded.target_alloc_pct,
           cmp = excluded.cmp,
           today_pct = excluded.today_pct,
           ath_price = excluded.ath_price,
@@ -608,6 +690,7 @@ export class IndianJournalRepository {
         opportunity.strategy,
         opportunity.limitPrice,
         opportunity.targetPrice,
+        opportunity.targetAllocPct ?? null,
         opportunity.cmp,
         opportunity.todayPct,
         opportunity.athPrice,
@@ -670,9 +753,9 @@ export class IndianJournalRepository {
           market_cap_tier, abcd_stage, strategy, buy_date, buy_price,
           qty, remaining_qty, target_price, cmp, today_pct, ath_price,
           gtt_sell_status, gtt_sell_price, action_filter, last_review_date,
-          source, created_at, updated_at, deleted_at
+          source, is_transfer, is_discrepant, created_at, updated_at, deleted_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(trade_uuid) DO UPDATE SET
           account_id = excluded.account_id,
           ticker = excluded.ticker,
@@ -694,6 +777,8 @@ export class IndianJournalRepository {
           action_filter = excluded.action_filter,
           last_review_date = excluded.last_review_date,
           source = excluded.source,
+          is_transfer = excluded.is_transfer,
+          is_discrepant = excluded.is_discrepant,
           updated_at = excluded.updated_at,
           deleted_at = excluded.deleted_at
         `,
@@ -720,6 +805,8 @@ export class IndianJournalRepository {
         trade.actionFilter,
         trade.lastReviewDate,
         trade.source,
+        trade.isTransfer ? 1 : 0,
+        trade.isDiscrepant ? 1 : 0,
         createdAt,
         updatedAt,
         trade.deletedAt,
@@ -769,9 +856,9 @@ export class IndianJournalRepository {
           trade_uuid, parent_trade_uuid, account_id, ticker, strategy,
           list_universe, buy_date, buy_price, sell_date, sell_price,
           qty, status, realized_pnl_inr, realized_pct, annualized_pct,
-          fy_month, cmp_at_view, created_at, deleted_at
+          fy_month, cmp_at_view, is_transfer, is_discrepant, created_at, deleted_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
       )
       .run(
@@ -792,6 +879,8 @@ export class IndianJournalRepository {
         trade.annualizedPct,
         trade.fyMonth,
         trade.cmpAtView,
+        trade.isTransfer ? 1 : 0,
+        trade.isDiscrepant ? 1 : 0,
         createdAt,
         trade.deletedAt,
       );
@@ -977,5 +1066,82 @@ export class IndianJournalRepository {
       .prepare(`SELECT * FROM gtt_orders WHERE id = ?`)
       .get(insertedId) as SqlRow;
     return mapGttOrderRow(row);
+  }
+
+  // --- Immutable Broker Executions Ledger ---
+
+  insertBrokerExecutions(
+    executions: CreateBrokerExecutionInput[],
+  ): { inserted: number; skippedDuplicates: number } {
+    const stmt = this.db.prepare(`
+      INSERT OR IGNORE INTO broker_executions (
+        account_id, broker, trade_id, order_id, ticker, raw_symbol,
+        side, qty, price, trade_date, exchange, is_transfer,
+        is_discrepant, linked_trade_uuid, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    let inserted = 0;
+    let skippedDuplicates = 0;
+    const timestamp = nowIso();
+
+    for (const exec of executions) {
+      const result = stmt.run(
+        exec.accountId,
+        exec.broker,
+        exec.tradeId,
+        exec.orderId,
+        exec.ticker,
+        exec.rawSymbol,
+        exec.side,
+        exec.qty,
+        exec.price,
+        exec.tradeDate,
+        exec.exchange || "NSE",
+        exec.isTransfer ? 1 : 0,
+        exec.isDiscrepant ? 1 : 0,
+        exec.linkedTradeUuid,
+        exec.createdAt || timestamp,
+      );
+      if (Number(result.changes) > 0) {
+        inserted += 1;
+      } else {
+        skippedDuplicates += 1;
+      }
+    }
+
+    return { inserted, skippedDuplicates };
+  }
+
+  listBrokerExecutions(filter?: {
+    accountId?: AccountId;
+    ticker?: string;
+    includeTransfers?: boolean;
+  }): BrokerExecution[] {
+    const conditions: string[] = [];
+    const params: string[] = [];
+
+    if (filter?.accountId) {
+      conditions.push("account_id = ?");
+      params.push(filter.accountId);
+    }
+    if (filter?.ticker) {
+      conditions.push("ticker = ?");
+      params.push(filter.ticker);
+    }
+    if (filter?.includeTransfers === false) {
+      conditions.push("is_transfer = 0");
+    }
+
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM broker_executions ${whereClause} ORDER BY trade_date ASC, id ASC`,
+      )
+      .all(...params) as SqlRow[];
+
+    return rows.map(mapBrokerExecutionRow);
   }
 }

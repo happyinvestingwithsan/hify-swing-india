@@ -3,9 +3,12 @@ import { normalizeBrokerSymbol } from "@/lib/broker-bridge";
 import {
   buildTickerConsolidatedView,
   computeOpenTradeMetrics,
+  daysBetween,
+  resolveCapitalBaseInr,
 } from "@/lib/journal-engine";
 import { IndianJournalRepository } from "@/lib/sqlite-repository";
 import {
+  ACCOUNT_IDS,
   AccountId,
   LIST_UNIVERSE_PRIORITY,
   ListUniverse,
@@ -14,11 +17,7 @@ import {
 
 export const runtime = "nodejs";
 
-const VALID_ACCOUNT_IDS = new Set<AccountId>([
-  "KITE_SELF",
-  "KITE_FATHER",
-  "DHAN_FATHER",
-]);
+const VALID_ACCOUNT_IDS = new Set<AccountId>(ACCOUNT_IDS);
 
 function pickHigherPriorityUniverse(
   current: ListUniverse,
@@ -148,6 +147,46 @@ export async function GET(request: NextRequest) {
         }
       : null;
 
+    const capitalBaseInr = resolveCapitalBaseInr(
+      accounts,
+      config,
+      selectedAccountId ?? "KITE_FATHER",
+    );
+    const remainingHeadroomInr =
+      remainingPct !== null && capitalBaseInr > 0
+        ? Math.max(0, (remainingPct / 100) * capitalBaseInr)
+        : 0;
+    const latestCmp =
+      openTrades.find((t) => t.cmp !== null)?.cmp ??
+      openOpportunities.find((o) => o.cmp !== null)?.cmp ??
+      null;
+    const latestAth =
+      openTrades.find((t) => t.athPrice !== null)?.athPrice ??
+      openOpportunities.find((o) => o.athPrice !== null)?.athPrice ??
+      null;
+    const athFallPct =
+      latestCmp !== null && latestAth !== null && latestAth > 0
+        ? Math.round(((latestAth - latestCmp) / latestAth) * 10000) / 100
+        : null;
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const lastNoteDate =
+      remarksHistory.length > 0
+        ? remarksHistory[remarksHistory.length - 1].createdAt.slice(0, 10)
+        : null;
+    const weeklyReviewDue =
+      held &&
+      (lastNoteDate === null || daysBetween(lastNoteDate, todayIso) > 7);
+
+    const worthAddingStatus =
+      remainingPct === null
+        ? "UNRANKED"
+        : remainingPct > 0
+          ? "ALLOWED"
+          : config.riskManagementEnabled
+            ? "OVER_CAP"
+            : "RISK_OVERRIDE";
+
     return NextResponse.json({
       ok: true,
       symbol,
@@ -162,6 +201,18 @@ export async function GET(request: NextRequest) {
       consolidatedView,
       openOpportunities,
       remarksHistory,
+      worthAdding: {
+        status: worthAddingStatus,
+        remainingHeadroomInr: Math.round(remainingHeadroomInr * 100) / 100,
+        cmp: latestCmp,
+        athPrice: latestAth,
+        athFallPct,
+        riskManagementEnabled: config.riskManagementEnabled,
+      },
+      weeklyReview: {
+        due: weeklyReviewDue,
+        lastNoteDate,
+      },
     });
   } catch {
     return NextResponse.json(

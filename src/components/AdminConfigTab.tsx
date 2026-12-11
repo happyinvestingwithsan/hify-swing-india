@@ -15,6 +15,7 @@ import {
 } from "@/lib/types";
 import type { ParityRow, SanSpfImportSummary } from "@/lib/sanspf-importer";
 import type { BrokerHoldingsReconciliationRow } from "@/lib/broker-bridge";
+import { ReconcileQueuePanel } from "@/components/ReconcileQueuePanel";
 
 interface AdminConfigTabProps {
   config: AdminConfig;
@@ -1301,6 +1302,8 @@ export function AdminConfigTab({
           </div>
         )}
       </section>
+
+      <ReconcileQueuePanel accounts={accounts} onRefresh={onRefresh} />
     </div>
   );
 }

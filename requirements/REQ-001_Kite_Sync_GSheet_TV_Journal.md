@@ -88,6 +88,12 @@ clear - now you can start asking uestions
     - Finalize & build all backend APIs + contract inside `Indian Stocks` (`/api/extension/ticker`, `/api/extension/opportunity`, `/api/extension/note`, `/api/extension/gtt`).
     - Once complete, inspect `hify-nexus` TV extension files (read-only) and generate a ready-to-execute prompt/spec for the `hify-nexus` workspace.
 
+### Round 3 Decisions (2026-12-11) — Historical Cutoff & Community Onboarding Benchmark
+14. **Two-Layer Ledger + Journal Cutoff Date (e.g., `2025-03-01`):**
+    - **Layer 1 (`broker_executions`):** Ingest full 5–6 year historical Tradebook CSV into immutable `broker_executions` for 100% accurate FIFO Holdings Avg Price and CA Tax (`STCG` / `LTCG`).
+    - **Layer 2 (`open_trades` / `closed_trades`):** Only post-cutoff Tradebook executions (`>= journalCutoffDate`) + current Holdings deltas enter the interactive Review & Approve Queue.
+    - **Pre-Cutoff Still-Open Holdings:** Keep their assigned strategy & target price; if no specific strategy was applied, default to **`SUPPORT_RESISTANCE`** with a sell target (so Holdings = Kite `0` delta without polluting post-cutoff strategy analytics).
+
 ---
 
 ## 3. Finalized Architecture & Phased Plan (`U21`–`U27`)
